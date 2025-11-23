@@ -2,9 +2,9 @@ USE user_db;
 
 CREATE TABLE users (
 
-    id INT AUTO_INCREMENT PRIMARY KEY,
+    id INT AUTO_INCREMENT UNIQUE,
 
-    email VARCHAR(255) UNIQUE NOT NULL,
+    email VARCHAR(255) PRIMARY KEY NOT NULL,
     password_hash VARCHAR(255) NOT NULL, 
 
     first_name VARCHAR(100),

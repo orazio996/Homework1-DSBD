@@ -1,11 +1,24 @@
 
 services:
-  user_db_service:
+
+# Mongo data_db_service -- default port 27017
+  data_db_service: 
+    image: mongo:latest
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: qwerty1234
+    volumes:
+      - data_db_volume:/data/db
+    networks:
+      - local
+# MySQL user_db_service -- default port 3306
+  user_db_service: 
     image: mysql:latest
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: 
-      MYSQL_ALLOW_EMPTY_PASSWORD: yes
+      MYSQL_ROOT_PASSWORD: qwerty1234
+      #MYSQL_ALLOW_EMPTY_PASSWORD: yes
       MYSQL_DATABASE: user_db
     volumes:
       - user_db_volume:/var/lib/mysql 
@@ -15,6 +28,7 @@ services:
 
 volumes:
   user_db_volume:
+  data_db_volume:
 
 networks:
   local:
