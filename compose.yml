@@ -1,0 +1,21 @@
+
+services:
+  user_db_service:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 
+      MYSQL_ALLOW_EMPTY_PASSWORD: yes
+      MYSQL_DATABASE: user_db
+    volumes:
+      - user_db_volume:/var/lib/postgresql/data 
+      - ./sql_init:/docker-entrypoint-initdb.d
+    networks:
+      - local
+
+volumes:
+  user_db_volume:
+
+networks:
+  local:
+    driver: bridge
