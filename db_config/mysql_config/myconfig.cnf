@@ -1,0 +1,5 @@
+[mysqld]
+event_scheduler=ON
+
+#general_log=1
+#log_output=FILE

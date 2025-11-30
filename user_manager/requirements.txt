@@ -1,0 +1,11 @@
+
+# Framework REST API
+Flask==3.0.3
+
+# Driver per MySQL
+PyMySQL==1.1.0 
+cryptography
+
+# Librerie gRPC
+grpcio==1.60.0
+grpcio-tools==1.60.0

@@ -1,13 +1,32 @@
 
 services:
-
+# User Manager Service 
+  user_manager:
+    build:
+      context: .
+      dockerfile: user_manager/Dockerfile
+    ports:
+      - "8080:8080"
+      #- "50051:50051"
+    environment:
+      # Connessione al DB SQL (MySQL di default su 3306)
+      DB_HOST: user_db_service
+      DB_PORT: ${MYSQL_PORT:-3306} # Porta di default MySQL
+      DB_NAME: ${MYSQL_DATABASE:-user_db}
+      DB_USER: ${MYSQL_USER:-root}
+      DB_PASS: ${MYSQL_ROOT_PASSWORD:-qwerty1234}
+      RETENTION_TIME: ${RETENTION_TIME:-1}
+    depends_on:
+      - user_db_service
+    networks:
+      - local 
 # Mongo data_db_service -- default port 27017
   data_db_service: 
     image: mongo:latest
     restart: always
     environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: qwerty1234
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-root}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-qwerty1234}
     volumes:
       - data_db_volume:/data/db
     networks:
@@ -17,12 +36,13 @@ services:
     image: mysql:latest
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: qwerty1234
-      #MYSQL_ALLOW_EMPTY_PASSWORD: yes
-      MYSQL_DATABASE: user_db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-qwerty1234}
+#     MYSQL_ALLOW_EMPTY_PASSWORD: yes
+      MYSQL_DATABASE: ${MYSQL_ROOT_DATABASE:-user_db}
     volumes:
       - user_db_volume:/var/lib/mysql 
-      - ./sql_init:/docker-entrypoint-initdb.d
+      - ./db_config/sql_init:/docker-entrypoint-initdb.d
+      - ./db_config/mysql_config/myconfig.cnf:/etc/mysql/conf.d/myconfig.cnf
     networks:
       - local
 
