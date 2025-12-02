@@ -1,5 +1,28 @@
 
 services:
+# Data Collector Service
+  data_collector:
+    build:
+      context: .
+      dockerfile: data_collector/Dockerfile
+    ports:
+      - "8081:8081" 
+    volumes:
+      - ./grpc_interface:/app/grpc_interface 
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://root:qwerty1234@data_db_service:27017/}
+      COLLECT_INTERVAL: ${COLLECT_INTERVAL} 
+      INTERVAL: ${INTERVAL}
+      OPENSKY_URL: ${OPENSKY_URL:-https://opensky-network.org/api/flights/arrival}
+      OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-omasc}
+      OPENSKY_CLIENT_SECRET: ${OPENSKY_CLIENT_SECRET:-Qwerty1234}
+      OPENSKY_AUTH_URL: ${OPENSKY_AUTH_URL}
+    depends_on:
+      - data_db_service
+      - user_manager
+    networks:
+      - local
+      
 # User Manager Service 
   user_manager:
     build:
@@ -40,7 +63,6 @@ services:
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-qwerty1234}
-#     MYSQL_ALLOW_EMPTY_PASSWORD: yes
       MYSQL_DATABASE: ${MYSQL_ROOT_DATABASE:-user_db}
     volumes:
       - user_db_volume:/var/lib/mysql 

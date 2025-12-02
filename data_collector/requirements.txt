@@ -1,0 +1,11 @@
+# API
+Flask==3.0.3
+requests    
+
+# Mongo
+pymongo         
+
+# Librerie gRPC
+grpcio>=1.62.2
+grpcio-tools>=1.62.2
+protobuf>=5.26.1
