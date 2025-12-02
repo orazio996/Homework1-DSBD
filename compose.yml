@@ -7,7 +7,7 @@ services:
       dockerfile: user_manager/Dockerfile
     ports:
       - "8080:8080"
-      #- "50051:50051"
+      - "50051:50051"
     environment:
       # Connessione al DB SQL (MySQL di default su 3306)
       DB_HOST: user_db_service
@@ -16,6 +16,9 @@ services:
       DB_USER: ${MYSQL_USER:-root}
       DB_PASS: ${MYSQL_ROOT_PASSWORD:-qwerty1234}
       RETENTION_TIME: ${RETENTION_TIME:-1}
+      GRPC_PORT: ${GRPC_PORT:-50051}
+    volumes:
+      - ./grpc_interface:/app/grpc_interface
     depends_on:
       - user_db_service
     networks:

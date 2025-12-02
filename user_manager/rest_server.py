@@ -1,6 +1,6 @@
 import os
-from flask import Flask, request, jsonify
-import pymysql.cursors 
+from flask import Flask, request, jsonify # type: ignore
+import pymysql.cursors # type: ignore
 import datetime
 
 app = Flask(__name__)

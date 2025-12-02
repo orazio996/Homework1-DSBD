@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package user_manager;
+
+message UserCheckRequest {
+  string email = 1; // Campo 1: l'email da verificare
+}
+
+message UserCheckResponse {
+  bool exists = 1; 
+}
+
+service UserCheckService {
+  rpc CheckUserExists (UserCheckRequest) returns (UserCheckResponse);
+}
