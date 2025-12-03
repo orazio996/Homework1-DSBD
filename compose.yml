@@ -48,7 +48,7 @@ services:
       - local 
 # Mongo data_db_service -- default port 27017
   data_db_service: 
-    image: mongo:latest
+    image: mongo:8.2.2
     restart: always
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-root}
@@ -59,7 +59,7 @@ services:
       - local
 # MySQL user_db_service -- default port 3306
   user_db_service: 
-    image: mysql:latest
+    image: mysql:9.5
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-qwerty1234}
