@@ -1,6 +1,9 @@
 import time
 import requests # type: ignore
 import os
+import json
+import pybreaker  # type: ignore
+from confluent_kafka import Producer # type: ignore
 from pymongo import MongoClient # type: ignore
 from pymongo.errors import BulkWriteError # type: ignore
 
@@ -19,7 +22,14 @@ client = MongoClient(MONGO_URI)
 db = client['flightmonitoring']
 interests_collection = db['interests']
 flights_collection = db['flights']
-flights_collection.create_index([("icao24", 1), ("lastSeen", 1)], unique=True)
+flights_collection.create_index([("icao24", 1), ("firstSeen", 1)], unique=True)
+
+# circuit breaker setup
+api_breaker = pybreaker.CircuitBreaker(fail_max=3, reset_timeout=60)
+
+# kafka setup
+kafka_conf = {'bootstrap.servers': 'kafka:29092'} # metto in .env? 
+producer = Producer(kafka_conf)
 
 def get_access_token():
     if not CLIENT_ID or not CLIENT_SECRET:
@@ -45,50 +55,80 @@ def get_access_token():
         return None
 
 def fetch_and_store():
-
     print("Collecting flights data...")
- 
-    target_airports = interests_collection.distinct('airports')
+
+    target_airports = interests_collection.distinct('airports.airport')
 
     end_time = int(time.time()) - 10
-    begin_time = end_time - INTERVAL # 24h vedi .env
+    begin_time = end_time - INTERVAL 
 
     token = get_access_token()
-
     headers = {}
     if token:
         headers['Authorization'] = f"Bearer {token}"
 
-    for flight_type in FLIGHT_TYPES:
-        for airport in target_airports:
+    for airport in target_airports:
+        for flight_type in FLIGHT_TYPES:
             print(f"Recupero {flight_type}s per {airport}...")
+            
             url = f"{OPENSKY_URL}/{flight_type}"
             params = {
                 'airport': airport,
                 'begin': begin_time,
                 'end': end_time
             }
+
             try:
-                response = requests.get(url, params=params, headers=headers, timeout=10)
+                response = api_breaker.call(requests.get, url, params=params, headers=headers, timeout=10)
                 
                 if response.status_code == 200:
                     flights = response.json()
+                    
                     if flights:
+                        inserted_count = 0
                         try:
-                            flights_collection.insert_many(flights, ordered=False)
                             print(f"Trovati {len(flights)} voli in {flight_type} per {airport}")
+                            flights_collection.insert_many(flights, ordered=False)
+                            inserted_count = len(flights)
                         except BulkWriteError as bwe:
                             inserted_count = bwe.details['nInserted']
-                            print(f"Salvati {inserted_count} nuovi voli.")
+                        print(f"Salvati {inserted_count} nuovi voli.")
+                        
+                        message = {
+                            "airport": airport,
+                            "flight_type": flight_type, # arrival o departure
+                            "count": len(flights), 
+                            "timestamp": end_time
+                        }
+                        
+                        producer.produce('to-alert-system', value=json.dumps(message))
+                        producer.flush() 
+                        print(f"Messaggio Kafka inviato per {airport}")
+
                     else:
+                        # se sono 0 voli notifico
                         print(f"Nessun volo in {flight_type} trovato per {airport}")
+                        message = {"airport": airport, "flight_type": flight_type, "count": 0}
+                        producer.produce('to-alert-system', value=json.dumps(message))
+                        producer.flush()
+
+                elif response.status_code == 404: # 404 come 0 voli e notifico
+                    print(f"Nessun volo in {flight_type} trovato per {airport}")
+                    message = {"airport": airport, "flight_type": flight_type, "count": 0}
+                    producer.produce('to-alert-system', value=json.dumps(message))
+                    producer.flush()
                 else:
                     print(f"Errore API OpenSky per {airport}: {response.status_code}")
                     
+            except pybreaker.CircuitBreakerError:
+                print("CIRCUIT BREAKER APERTO: Chiamate verso OpenSky sospese temporaneamente.")
+                break 
+
             except Exception as e:
-                print(f"Eccezione durante il recupero per {airport}: {e}")
+                print(f"Eccezione generica durante il recupero per {airport}: {e}")
 
     print("Collecting done.")
+
 
 if __name__ == '__main__':
     while True:

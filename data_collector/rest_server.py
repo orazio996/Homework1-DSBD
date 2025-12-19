@@ -44,6 +44,16 @@ def add_interests():
     if not user_exists(email):
         return jsonify({"error": "Utente non registrato nel sistema"}), 404
     
+    high_value = data.get('high_value')
+    low_value = data.get('low_value')
+
+    if high_value is not None and low_value is not None:
+        try:
+            if float(high_value) <= float(low_value):
+                return jsonify({"error": "High-value deve essere maggiore di Low-value"}), 400
+        except ValueError:
+             return jsonify({"error": "I valori di soglia devono essere numerici"}), 400
+    
     if isinstance(airports, str):
         airports_list = [airports]
     elif isinstance(airports, list):
@@ -51,9 +61,28 @@ def add_interests():
     else:
         return jsonify({"error": "Formato aeroporti non valido"}), 400
 
+    objs_list = []
+    
+    for code in airports_list:
+        airport_obj = {
+            "airport": code,  
+            "high_value": float(high_value) if high_value is not None else None,
+            "low_value": float(low_value) if low_value is not None else None
+        }
+        objs_list.append(airport_obj)
+
+    codes_only = [obj['airport'] for obj in objs_list]
+
+    # tolgo i vecchi oggetti
     interests_collection.update_one(
         {'email': email},
-        {'$addToSet': {'airports': {'$each': airports_list}}}, 
+        {'$pull': {'airports': {'airport': {'$in': codes_only}}}}
+    )
+
+    # inserisco i nuovi aggiornati
+    interests_collection.update_one(
+        {'email': email},
+        {'$addToSet': {'airports': {'$each': objs_list}}}, 
         upsert=True
     )
 
@@ -90,7 +119,7 @@ def get_flights():
         cursor = flights_collection.find(query).sort('lastSeen', -1).limit(limit_filter)
         results = list(cursor)
         for doc in results:
-            doc['_id'] = str(doc['_id']) # Converte ObjectId('...') in stringa '...'
+            doc['_id'] = str(doc['_id'])
 
         return jsonify({
             "count": len(results),

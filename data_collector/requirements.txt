@@ -9,3 +9,10 @@ pymongo
 grpcio>=1.62.2
 grpcio-tools>=1.62.2
 protobuf>=5.26.1
+
+# Circuit Breaker
+pybreaker
+
+# Kafka
+confluent-kafka
+
