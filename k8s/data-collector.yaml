@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-collector-service
+  labels:
+    app: data-collector
+spec:
+  ports:
+    - name: http
+      port: 8081
+    - name: metrics
+      port: 8000
+  selector:
+    app: data-collector
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-collector-deployment
+spec:
+  selector:
+    matchLabels:
+      app: data-collector
+  template:
+    metadata:
+      labels:
+        app: data-collector
+    spec:
+      initContainers:
+        - name: wait-for-mongo
+          image: busybox:1.28
+          command: ['sh', '-c', "until nc -z mongo-service 27017; do echo 'Waiting for Mongo...'; sleep 2; done;"]
+      
+        - name: wait-for-kafka
+          image: busybox:1.28
+          command: ['sh', '-c', "until nc -z kafka-service 9092; do echo 'Waiting for Kafka...'; sleep 2; done;"]
+      
+      containers:
+      - name: rest-server
+        image: data-collector:latest
+        imagePullPolicy: Never
+        command: ["python", "rest_server.py"]
+        ports:
+          - containerPort: 8081
+        env:
+          - name: PYTHONUNBUFFERED
+            value: "1"
+          - name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: MONGO_URI
+            value: "mongodb://root:qwerty1234@mongo-service:27017/"
+          - name: USER_MANAGER_HOST
+            value: "user-manager-service"
+          - name: USER_MANAGER_PORT
+            value: "50051"
+
+      - name: collector
+        image: data-collector:latest
+        imagePullPolicy: Never
+        command: ["python", "collector.py"]
+        ports:
+          - containerPort: 8000
+        env:
+          - name: PYTHONUNBUFFERED
+            value: "1"
+          - name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: MONGO_URI
+            value: "mongodb://root:qwerty1234@mongo-service:27017/"
+          - name: COLLECT_INTERVAL
+            value: "300"
+          - name: INTERVAL
+            value: "86400"
+          - name: OPENSKY_URL
+            value: "https://opensky-network.org/api/flights"
+          - name: OPENSKY_CLIENT_ID
+            value: "omasc-api-client"
+          - name: OPENSKY_CLIENT_SECRET
+            value: "eEokYqqlwAMYdumlg8AzWdHmmxMxPSjs"
+          - name: OPENSKY_AUTH_URL
+            value: "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
+          - name: KAFKA_BROKER
+            value: "kafka-service:9092"

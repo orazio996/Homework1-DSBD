@@ -16,3 +16,6 @@ pybreaker
 # Kafka
 confluent-kafka
 
+# Prometheus
+prometheus-client==0.17.1
+

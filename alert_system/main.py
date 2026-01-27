@@ -1,11 +1,31 @@
 import json
 import time
+import os
 from confluent_kafka import Consumer, Producer # type: ignore
 from pymongo import MongoClient # type: ignore
+from prometheus_client import start_http_server, Counter, Gauge
+
+NODE_NAME = os.getenv('K8S_NODE_NAME', 'local-node')
+SERVICE_NAME = 'alert_system'
+total_count = 0
+
+ALERTS_GENERATED = Counter(
+    'alerts_generated_total',
+    'Numero totale di allarmi generati',
+    ['service', 'node', 'type'] # HIGH o LOW
+)
+
+FLIGHTS_DETECTED = Gauge(
+    'flights_detected_count',
+    'Numero di voli rilevati per uno specifico aeroporto',
+    ['service', 'node', 'airport_code'] # una gauge per aeroporto
+)
+
+start_http_server(8000)
 
 # kafka setup
-KAFKA_BROKER = 'kafka:29092'
-MONGO_URI = 'mongodb://root:qwerty1234@data_db_service:27017/'
+KAFKA_BROKER = os.getenv('KAFKA_BROKER')
+MONGO_URI = os.getenv('MONGO_URI')
 TOPIC_IN = 'to-alert-system' 
 TOPIC_OUT = 'to-notifier'    
 
@@ -81,6 +101,12 @@ def check_thresholds(airport_code, current_count, flight_type):
             producer.flush()
             print(f"ALLARME GENERATO per {email}: {alert_type} su {airport_code} (Voli: {current_count})")
 
+            ALERTS_GENERATED.labels(
+                service=SERVICE_NAME, 
+                node=NODE_NAME, 
+                type=alert_type
+            ).inc()
+
 # loop principale
 try:
     while True:
@@ -96,9 +122,17 @@ try:
             data = json.loads(msg.value().decode('utf-8'))
             airport = data.get('airport')
             count = data.get('count')
+            total_count += count
             f_type = data.get('flight_type')
-
             print(f"Ricevuto update per {airport}: {count} voli in {f_type}")
+
+            if (f_type == 'departure'):
+                FLIGHTS_DETECTED.labels(
+                    service=SERVICE_NAME, 
+                    node=NODE_NAME, 
+                    airport_code=airport
+                ).set(total_count)
+                total_count = 0
             
             check_thresholds(airport, count, f_type)
 

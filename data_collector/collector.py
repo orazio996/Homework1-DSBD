@@ -6,6 +6,7 @@ import pybreaker  # type: ignore
 from confluent_kafka import Producer # type: ignore
 from pymongo import MongoClient # type: ignore
 from pymongo.errors import BulkWriteError # type: ignore
+from prometheus_client import start_http_server, Gauge, Counter
 
 # opensky setup
 COLLECT_INTERVAL = int(os.environ.get('COLLECT_INTERVAL')) 
@@ -17,7 +18,7 @@ CLIENT_SECRET = os.environ.get('OPENSKY_CLIENT_SECRET')
 AUTH_URL = os.environ.get('OPENSKY_AUTH_URL')
 
 # Mongo Setup
-MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://root:qwerty1234@data_db_service:27017/')
+MONGO_URI = os.environ.get('MONGO_URI')
 client = MongoClient(MONGO_URI)
 db = client['flightmonitoring']
 interests_collection = db['interests']
@@ -28,8 +29,27 @@ flights_collection.create_index([("icao24", 1), ("firstSeen", 1)], unique=True)
 api_breaker = pybreaker.CircuitBreaker(fail_max=3, reset_timeout=60)
 
 # kafka setup
-kafka_conf = {'bootstrap.servers': 'kafka:29092'} # metto in .env? 
+KAFKA_BROKER = os.environ.get('KAFKA_BROKER')
+kafka_conf = {'bootstrap.servers': KAFKA_BROKER} 
 producer = Producer(kafka_conf)
+
+# prometheus setup
+NODE_NAME = os.getenv('K8S_NODE_NAME', 'local-node')
+SERVICE_NAME = 'data_collector'
+
+COLLECTION_CYCLES = Counter(
+    'flight_collection_cycles_total', 
+    'Totale cicli di raccolta dati completati.',
+    ['service', 'node']
+)
+
+COLLECTION_DURATION = Gauge(
+    'flight_collection_duration_seconds', 
+    'Tempo impiegato per l ultimo ciclo di raccolta.',
+    ['service', 'node']
+)
+
+start_http_server(8000)
 
 def get_access_token():
     if not CLIENT_ID or not CLIENT_SECRET:
@@ -79,7 +99,7 @@ def fetch_and_store():
             }
 
             try:
-                response = api_breaker.call(requests.get, url, params=params, headers=headers, timeout=10)
+                response = api_breaker.call(requests.get, url, params=params, headers=headers, timeout=20)
                 
                 if response.status_code == 200:
                     flights = response.json()
@@ -132,5 +152,9 @@ def fetch_and_store():
 
 if __name__ == '__main__':
     while True:
+        start_time = time.time()    # per prometheus
         fetch_and_store()
+        duration = time.time() - start_time
+        COLLECTION_DURATION.labels(service=SERVICE_NAME, node=NODE_NAME).set(duration)
+        COLLECTION_CYCLES.labels(service=SERVICE_NAME, node=NODE_NAME).inc()
         time.sleep(COLLECT_INTERVAL)

@@ -12,15 +12,15 @@ import grpc_interface.user_manager.user_manager_pb2_grpc as user_pb2_grpc
 app = Flask(__name__)
 
 # Configurazione Mongo
-MONGO_URI = os.environ.get('MONGO_URI', 'mongodb://root:qwerty1234@data_db_service:27017/')
+MONGO_URI = os.environ.get('MONGO_URI')
 client = MongoClient(MONGO_URI)
 db = client['flightmonitoring']
 interests_collection = db['interests']
 flights_collection = db['flights']
 
 # Configurazione gRPC
-USER_MANAGER_HOST = 'user_manager'
-USER_MANAGER_PORT = '50051'
+USER_MANAGER_HOST = os.environ.get('USER_MANAGER_HOST')
+USER_MANAGER_PORT = os.environ.get('USER_MANAGER_PORT')
 
 def user_exists(email):
     try:

@@ -111,7 +111,7 @@ def delete_user():
         return jsonify({"error": "Errore di connessione al servizio DB"}), 503
 
     try:
-        if not req_check(conn, request_id, 'USER_DELETE'):
+        if req_check(conn, request_id, 'USER_DELETE'):
             return jsonify({
                 "message": "Utente cancellato con successo", "email": email}), 200
 
@@ -119,16 +119,16 @@ def delete_user():
             sql = "SELECT password FROM users WHERE email = %s"
             res_count = cursor.execute(sql, (email,))
             res = cursor.fetchone() 
-        if res_count == 0: 
-            conn.rollback()
-            return jsonify({"message": "Utente non trovato, nessuna cancellazione effettuata"}), 404 # Not Found
-        elif res['password'] != password:
-            conn.rollback()
-            return jsonify({"message": "Password errata, nessuna cancellazione effettuata"}), 401 # Unauthorized
-        
-        sql = "DELETE FROM users WHERE email = %s"
-        cursor.execute(sql, (email,))
-        conn.commit()
+            if res_count == 0: 
+                conn.rollback()
+                return jsonify({"message": "Utente non trovato, nessuna cancellazione effettuata"}), 404 # Not Found
+            elif res['password'] != password:
+                conn.rollback()
+                return jsonify({"message": "Password errata, nessuna cancellazione effettuata"}), 401 # Unauthorized
+            
+            sql = "DELETE FROM users WHERE email = %s"
+            cursor.execute(sql, (email,))
+            conn.commit()
         return jsonify({"message": "Utente cancellato con successo", "email": email}), 200 # OK
         
     except Exception as e:

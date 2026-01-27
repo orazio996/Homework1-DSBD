@@ -1,2 +1,5 @@
 confluent-kafka
 pymongo
+
+# Prometheus
+prometheus-client==0.17.1

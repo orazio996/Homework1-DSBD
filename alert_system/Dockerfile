@@ -7,4 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY alert_system/ .
 
+EXPOSE 8000
+
 CMD ["python", "-u", "main.py"]

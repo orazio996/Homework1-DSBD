@@ -9,6 +9,6 @@ COPY data_collector/ .
 RUN chmod +x ./start.sh
 
 EXPOSE 8081
-EXPOSE 50051 
+EXPOSE 8000
 
 CMD ["./start.sh"]

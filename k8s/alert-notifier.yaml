@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-notifier-deployment
+spec:
+  selector:
+    matchLabels:
+      app: alert-notifier
+  template:
+    metadata:
+      labels:
+        app: alert-notifier
+    spec:
+      containers:
+      - name: alert-notifier
+        image: alert-notifier:latest
+        imagePullPolicy: Never
+        env:
+          - name: PYTHONUNBUFFERED
+            value: "1"
+          - name: KAFKA_BROKER
+            value: "kafka-service:9092"
+          - name: TRUE_MAIL
+            value: ""     
+          - name: SMTP_MAIL
+            value: "temp.mail.dsbd@gmail.com" 
+          - name: SMTP_PASSWORD
+            value: "pfuiljhcuctafcrl"

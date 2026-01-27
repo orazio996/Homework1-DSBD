@@ -5,7 +5,7 @@ import smtplib
 from confluent_kafka import Consumer # type: ignore
 
 # kafka setup
-KAFKA_BROKER = 'kafka:29092'
+KAFKA_BROKER = os.getenv('KAFKA_BROKER')
 TOPIC_IN = 'to-notifier'
 
 print("Notifier System in avvio... attesa Kafka...")
@@ -21,7 +21,7 @@ consumer.subscribe([TOPIC_IN])
 
 # mail setup
 
-TRUE_MAIL = int(os.environ.get('TRUE_MAIL'))
+TRUE_MAIL = os.environ.get('TRUE_MAIL')
 SMTP_MAIL = os.environ.get('SMTP_MAIL')
 SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD')
 
